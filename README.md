@@ -6,9 +6,9 @@ Projet statique sans serveur, Supabase, dépendances ni compte utilisateur.
 
 1. Décompresse l'archive.
 2. Sur GitHub, crée un dépôt nommé `dream`.
-3. Dans ce dépôt, importe **uniquement le contenu du dossier `github-pages`** (index.html, style.css, form.js, privacy.html, favicon.svg et .nojekyll). L'index.html doit être à la racine du dépôt, pas à l'intérieur d'un dossier.
+3. Dans ce dépôt, importe les fichiers publics directement **à la racine** : `index.html`, `style.css`, `form.js`, `privacy.html`, `favicon.svg`, `.nojekyll` et `.gitignore` (ainsi que ce README si tu le souhaites). Ne publie pas le dossier `prive`. Si l'ancien dossier `github-pages` existe dans le dépôt, retire-le après avoir déplacé son contenu à la racine.
 4. Dans **Settings → Pages**, sélectionne **Deploy from a branch**, puis la branche `main` et le dossier `/ (root)`. Enregistre.
-5. Une fois le site publié, partage le lien indiqué par GitHub Pages (habituellement `https://TON-PSEUDO.github.io/dream/`).
+5. Une fois le site publié, partage le lien indiqué par GitHub Pages (`https://boucherba.github.io/dream/` pour ton dépôt).
 
 Le formulaire s'ouvre aussi directement sur ton ordinateur avec index.html.
 
