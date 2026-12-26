@@ -1,7 +1,0 @@
-'use strict';
-const form=document.querySelector('#dream-form'),status=document.querySelector('#status');
-const fields=['prenom','nom','contact','metier','motivation','environnement','passions','competences','apprendre'];
-const uuid=()=>globalThis.crypto?.randomUUID?.()||'dream-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
-let id=uuid(),created=new Date().toISOString();
-function download(data,name){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)+'\n'],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
-form.addEventListener('submit',e=>{e.preventDefault();const p={schema_version:1,id,date_creation:created,date_modification:new Date().toISOString()};for(const k of fields)p[k]=form.elements[k].value.trim();if(!p.prenom||!p.metier){status.textContent='Merci de renseigner ton prénom et ton métier de rêve.';status.classList.add('error');return}p.accord_recontact=form.elements.accord_recontact.checked;const slug=p.prenom.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'profil';download(p,'dream-'+slug+'.json');status.classList.remove('error');status.textContent='Ton fichier est prêt ! Retrouve-le dans tes téléchargements, puis envoie-le à la personne qui t’a partagé ce formulaire. Merci pour ton rêve ✦';});
