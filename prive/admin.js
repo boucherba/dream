@@ -1,0 +1,35 @@
+'use strict';
+const $=s=>document.querySelector(s);
+const fieldSpecs=[['prenom','Prénom',80],['nom','Nom',80],['contact','Contact',200],['metier','Métier de rêve',160],['motivation','Motivation',2000],['environnement','Environnement idéal',1000],['passions','Passions',500],['competences','Compétences actuelles',1500],['apprendre','À apprendre',1500]];
+const profiles=new Map();let dirty=false,editing=null;
+function msg(s,err=false){$('#status').textContent=s;$('#status').classList.toggle('error',err)}
+function el(tag,cls,txt){let e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
+function normalized(s){return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()}
+function dateLabel(s){return new Date(s).toLocaleDateString('fr-FR')}
+function validate(p){if(!p||typeof p!=='object'||Array.isArray(p)||p.schema_version!==1)throw Error('format de profil Dream v1 invalide');
+if(typeof p.id!=='string'||!p.id.trim()||p.id.length>120)throw Error('identifiant invalide');
+const result={schema_version:1,id:p.id};for(const [k,,max] of fieldSpecs){const v=p[k]??'';if(typeof v!=='string'||v.length>max)throw Error('champ '+k+' invalide');result[k]=v.trim()}
+if(!result.prenom||!result.metier)throw Error('prénom ou métier manquant');
+for(const k of ['date_creation','date_modification']){if(typeof p[k]!=='string'||!Number.isFinite(Date.parse(p[k])))throw Error('date invalide');result[k]=new Date(p[k]).toISOString()}
+if(typeof p.accord_recontact!=='boolean')throw Error('accord manquant');result.accord_recontact=p.accord_recontact;return result}
+function parseDream(raw){if(Array.isArray(raw))return raw;if(raw&&raw.format==='dream-manager'&&raw.schema_version===1&&Array.isArray(raw.profils))return raw.profils;if(raw&&raw.schema_version===1)return [raw];throw Error('fichier non reconnu')}
+function render(){const all=[...profiles.values()];$('#total').textContent=all.length;$('#jobs').textContent=new Set(all.map(p=>normalized(p.metier))).size;$('#contactable').textContent=all.filter(p=>p.contact).length;$('#export').disabled=!all.length;$('#clear').disabled=!all.length;
+const q=normalized($('#search').value.trim());const list=all.filter(p=>fieldSpecs.some(([k])=>normalized(p[k]).includes(q)));const sort=$('#sort').value;list.sort((a,b)=>sort==='name'?a.prenom.localeCompare(b.prenom,'fr'):sort==='job'?a.metier.localeCompare(b.metier,'fr'):b.date_creation.localeCompare(a.date_creation));
+$('#results').textContent=list.length+' profil'+(list.length===1?'':'s')+' affiché'+(list.length===1?'':'s');const host=$('#profiles');host.replaceChildren();
+if(!list.length){host.append(el('div','empty',all.length?'Aucun profil ne correspond à ta recherche.':'Aucun profil pour le moment. Importe un fichier Dream pour commencer.'));return}
+for(const p of list){const card=el('article','profile'),top=el('div','profile-top'),avatar=el('div','avatar',(p.prenom[0]+(p.nom[0]||'')).toUpperCase()),title=el('div','profile-title');title.append(el('h3','',p.prenom+' '+p.nom),el('div','muted',p.metier),el('span','badge','Accord de recontact'));top.append(avatar,title);card.append(top);
+const detail=el('details'),dl=el('dl');detail.append(el('summary','','Voir les détails'));for(const [k,label] of fieldSpecs){if(k==='prenom'||k==='nom'||k==='metier')continue;dl.append(el('dt','',label),el('dd','',p[k]||'Non renseigné'))}dl.append(el('dt','','Créé le'),el('dd','',dateLabel(p.date_creation)));detail.append(dl);card.append(detail);
+const acts=el('div','actions');const edit=el('button','secondary','Modifier');edit.onclick=()=>openEdit(p.id);const save=el('button','secondary','Exporter ce profil');save.onclick=()=>download(p,'dream-'+safeName(p.prenom)+'.json');const remove=el('button','secondary danger','Supprimer');remove.onclick=()=>{if(confirm('Supprimer ce profil de la session ?')){profiles.delete(p.id);dirty=true;render();msg('Profil supprimé. Pense à exporter la liste mise à jour et à retirer les anciennes copies si nécessaire.')}};acts.append(edit,save,remove);card.append(acts);host.append(card)}}
+function safeName(s){return normalized(s).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'profil'}
+function download(data,name){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)+'\n'],{type:'application/json'}));const a=el('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
+$('#import').onclick=()=>$('#files').click();
+$('#files').addEventListener('change',async e=>{const files=Array.from(e.target.files);e.target.value='';if(!files.length)return;$('#import').disabled=true;let added=0,dupes=0,noConsent=0,invalid=0;const issues=[];try{for(const file of files){try{if(file.size>20*1024*1024)throw Error('fichier trop volumineux (20 Mo maximum)');const rows=parseDream(JSON.parse(await file.text()));if(rows.length>10000)throw Error('limite de 10 000 profils par fichier');for(const row of rows){try{const p=validate(row);if(!p.accord_recontact){noConsent++;continue}if(profiles.has(p.id)){dupes++;continue}profiles.set(p.id,p);added++}catch(err){invalid++;if(issues.length<5)issues.push(file.name+' : '+err.message)}}}catch(err){invalid++;if(issues.length<5)issues.push(file.name+' : '+err.message)}}if(added)dirty=true;render();msg(added+' ajouté(s) · '+dupes+' doublon(s) ignoré(s) · '+noConsent+' sans accord ignoré(s) · '+invalid+' invalide(s).'+(issues.length?' '+issues.join(' | '):''),invalid>0)}finally{$('#import').disabled=false}});
+$('#export').onclick=()=>{download({format:'dream-manager',schema_version:1,date_export:new Date().toISOString(),profils:[...profiles.values()]},'dreams.json');dirty=false;msg('Export lancé. Vérifie que le fichier dreams.json se trouve bien dans tes téléchargements, puis conserve-le en privé.')};
+$('#clear').onclick=()=>{if(confirm('Vider la session ? Les profils non exportés seront perdus.')){profiles.clear();dirty=false;render();msg('Session vidée. Les fichiers déjà exportés ne sont pas supprimés.')}};
+$('#search').oninput=render;$('#sort').onchange=render;
+const editForm=$('#edit-form');for(const [k,label,max] of fieldSpecs){const wrapper=el('div'),lab=el('label','',label),input=el(max>500?'textarea':'input');input.id='edit-'+k;input.name=k;input.maxLength=max;input.required=k==='prenom'||k==='metier';lab.htmlFor=input.id;wrapper.append(lab,input);$('#edit-fields').append(wrapper)}
+function openEdit(id){editing=id;const p=profiles.get(id);for(const [k] of fieldSpecs)editForm.elements[k].value=p[k];$('#edit-dialog').showModal()}
+$('#cancel').onclick=()=>$('#edit-dialog').close();
+editForm.onsubmit=e=>{e.preventDefault();const p=profiles.get(editing);if(!p)return;const next={...p,date_modification:new Date().toISOString()};for(const [k] of fieldSpecs)next[k]=editForm.elements[k].value.trim();try{profiles.set(editing,validate(next));dirty=true;$('#edit-dialog').close();render();msg('Profil modifié. Exporte la liste pour garder tes changements.')}catch(err){alert(err.message)}};
+addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue=''}});
+render();
