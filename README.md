@@ -2,41 +2,92 @@
 
 Projet statique sans serveur, Supabase, dépendances ni compte utilisateur.
 
-## Publier le formulaire avec GitHub Pages
+# Infrastructure personnelle — GitHub + Cloudflare
 
-1. Décompresse l'archive.
-2. Sur GitHub, crée un dépôt nommé `dream`.
-3. Dans ce dépôt, importe les fichiers publics directement **à la racine** : `index.html`, `style.css`, `form.js`, `privacy.html`, `favicon.svg`, `.nojekyll` et `.gitignore` (ainsi que ce README si tu le souhaites). Ne publie pas le dossier `prive`. Si l'ancien dossier `github-pages` existe dans le dépôt, retire-le après avoir déplacé son contenu à la racine.
-4. Dans **Settings → Pages**, sélectionne **Deploy from a branch**, puis la branche `main` et le dossier `/ (root)`. Enregistre.
-5. Une fois le site publié, partage le lien indiqué par GitHub Pages (`https://boucherba.github.io/dream/` pour ton dépôt).
+## Objectif
 
-Le formulaire s'ouvre aussi directement sur ton ordinateur avec index.html.
+Héberger des applications personnelles avec un dépôt privé, une base de données SQL, des automatisations et un accès sécurisé, pour un budget de 0 €/mois dans les limites des offres gratuites.
 
-## Comment récupérer une réponse
+## Comparatif
 
-La personne remplit le formulaire, coche l'accord si elle souhaite que tu conserves sa réponse et puisses la recontacter, puis clique sur « Exporter mon rêve (.json) ». Elle doit t'envoyer le fichier téléchargé par un canal privé de son choix. Le site ne t'envoie rien automatiquement.
+| Fonctionnalité | GitHub Free | GitHub Pro | GitHub Free + Cloudflare |
+|---|---|---|---|
+| Abonnement | 0 $ | 4 $/mois | 0 $ |
+| Dépôts privés | Oui | Oui | Oui |
+| Hébergement depuis un dépôt privé | Non via GitHub Pages | Oui | Oui via Cloudflare Pages |
+| GitHub Actions (Linux standard, dépôts privés) | 2 000 min/mois | 3 000 min/mois | 2 000 min/mois |
+| Base SQL hébergée | Non | Non | D1 |
+| Backend/API | Non via Pages | Non via Pages | Workers / Pages Functions |
+| Accès au site restreint | Non via Pages | Non via Pages | Cloudflare Access, à configurer |
 
-## Gérer tes talents en privé
+GitHub Pro est notamment utile pour publier avec GitHub Pages depuis un dépôt privé. Le site publié reste public sur un compte personnel Pro. Le prix est en dollars, hors taxes éventuelles.
 
-Ne publie pas le dossier `prive`, ni aucun JSON contenant des informations personnelles.
+## Solution recommandée
 
-- Ouvre `prive/admin.html` dans ton navigateur, en gardant admin.js et style.css dans le même dossier.
-- Clique sur « Importer JSON » et choisis un ou plusieurs fichiers du formulaire ou un export global Dream Manager.
-- Les doublons sont ignorés par identifiant (si une personne exporte à nouveau son formulaire dans le même onglet, l'identifiant reste le même). Une nouvelle réponse indépendante peut avoir un autre identifiant : vérifie les doublons humains.
-- Les fichiers sans accord de conservation et de recontact sont ignorés.
-- Recherche, trie, modifie ou supprime des profils. En cas de correction provenant de la personne, supprime l'ancien profil puis importe la nouvelle version.
-- Clique sur « Exporter tous les profils » pour enregistrer `dreams.json`.
-- À la prochaine ouverture, importe ton fichier global pour reprendre.
-- Les données sont uniquement en mémoire : actualiser ou fermer l'onglet efface la session. N'oublie pas d'exporter après chaque modification.
+| Service | Rôle | Budget de départ |
+|---|---|---:|
+| GitHub Free | Code source et dépôts privés | 0 € |
+| GitHub Actions | Tests et automatisations | 0 € |
+| Cloudflare Pages | Hébergement web et déploiement automatique | 0 € |
+| Cloudflare Workers / Pages Functions | Backend et API | 0 € |
+| Cloudflare D1 | Base SQL compatible SQLite | 0 € |
+| Cloudflare Access | Authentification et contrôle des accès | 0 € |
+| Cloudflare R2 (facultatif) | Stockage de fichiers et images | 0 € dans le quota gratuit |
+| **Total estimé** | | **0 €/mois** |
 
-## Confidentialité
+## Architecture
 
-Le formulaire ne transmet ni ne stocke les réponses en ligne. GitHub héberge uniquement le site. Les JSON sont des fichiers texte non chiffrés : garde-les dans un emplacement privé protégé et ne les joins pas à un dépôt Git, y compris privé. Supprime les anciennes copies si la personne retire son accord. Informe les participants de ton objectif et de la façon de te joindre. Le texte de confidentialité est générique : adapte-le à ta situation et précise ton identité et un contact si tu souhaites diffuser le formulaire au-delà de tes connaissances.
+```mermaid
+flowchart TD
+    A[GitHub - dépôt privé] --> B[GitHub Actions - tests et automatisations]
+    A --> C[Cloudflare Pages - déploiement Git]
+    U[Utilisateur] --> E[Cloudflare Access]
+    E --> C
+    C --> F[Workers / Pages Functions - API]
+    F --> D[(Cloudflare D1 - SQL)]
+    F --> R[Cloudflare R2 - facultatif]
+```
 
-## Format JSON
+## Mise en place
 
-Le formulaire produit un objet individuel avec `schema_version: 1`, un identifiant, les dates, les réponses et le booléen `accord_recontact`. Le gestionnaire exporte un objet `format: "dream-manager"`, `schema_version: 1`, `date_export` et `profils` (tableau des réponses). Il accepte aussi un tableau d'objets individuels du même schéma.
+- [ ] Créer un compte GitHub gratuit et un dépôt privé.
+- [ ] Créer un compte Cloudflare gratuit.
+- [ ] Connecter le dépôt GitHub à Cloudflare Pages et configurer le build.
+- [ ] Créer une base D1 et la lier aux Pages Functions ou à un Worker.
+- [ ] Développer une API pour lire et écrire les données.
+- [ ] Configurer Cloudflare Access pour autoriser uniquement son propre compte.
+- [ ] Vérifier que tous les accès au site et à l’API sont protégés, y compris les URL alternatives et de prévisualisation.
+- [ ] Configurer GitHub Actions pour les tests, tâches planifiées et automatisations.
+- [ ] Surveiller les quotas et sauvegarder régulièrement les données.
 
-## Technique
+## Sécurité et limites
 
-HTML, CSS et JavaScript natifs. Compatible avec les navigateurs modernes. Aucun téléchargement de bibliothèque, aucune API, aucune publicité ou suivi ajouté.
+- Un dépôt privé ne rend pas automatiquement le site web privé.
+- Ne jamais publier de clés secrètes dans le dépôt ou le JavaScript du navigateur. Utiliser les secrets GitHub et Cloudflare.
+- D1 doit être accessible via une API sécurisée, pas directement depuis le navigateur.
+- Vérifier l’authentification et les autorisations côté serveur.
+- Une adresse `mon-application.pages.dev` est fournie gratuitement. Certaines configurations de protection Access peuvent nécessiter un domaine personnalisé, potentiellement payant.
+- Les offres gratuites ont des quotas de calcul, de stockage, de requêtes et de déploiements. Les tarifs et quotas mentionnés sont indicatifs et doivent être vérifiés avant utilisation.
+
+## Alternatives
+
+- **GitLab Free** : dépôts privés, GitLab Pages et CI/CD, avec un quota d’automatisation plus limité.
+- **Supabase Free** : alternative à D1 si PostgreSQL, une API intégrée ou une authentification applicative sont nécessaires.
+- **GitHub Pro** : 4 $/mois si GitHub Pages depuis un dépôt privé est indispensable.
+
+## Liens officiels
+
+- [GitHub — Tarifs](https://github.com/pricing)
+- [GitHub Actions](https://docs.github.com/en/actions)
+- [Cloudflare — Tableau de bord](https://dash.cloudflare.com/)
+- [Cloudflare Pages](https://developers.cloudflare.com/pages/)
+- [Cloudflare Workers](https://developers.cloudflare.com/workers/)
+- [Cloudflare D1](https://developers.cloudflare.com/d1/)
+- [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/)
+- [Cloudflare R2](https://developers.cloudflare.com/r2/)
+- [GitLab](https://gitlab.com/)
+- [Supabase](https://supabase.com/)
+
+## Conclusion
+
+Commencer avec GitHub Free + Cloudflare Pages + Workers/Pages Functions + D1 + Access. Aucun abonnement payant n’est nécessaire tant que les besoins restent compatibles avec les offres gratuites et la configuration de sécurité choisie.
